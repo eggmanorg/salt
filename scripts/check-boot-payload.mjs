@@ -96,7 +96,16 @@ const ASSETS = join(DIST, 'assets');
 // about 523.3 kB together. 528 KB leaves ~4.7 kB above that, one #1297-sized
 // third-party shock, as the #1512 raise did. Deferring posthog.js is the lever if
 // this ceiling is hit again, but it is no longer the standing plan.
-const BOOT_GZIP_CEILING_KB = 528;
+//
+// Raised 528 -> 575 in #1741 (2026-12-13), authorised by Daniel (decision card:
+// "Raise to fit everything", over the recommended ~545 KB that would have held
+// posthog-js back). Nothing of ours grew. Against main's 527.90 kB, the
+// production-minor-patch group (#1740) measured 566.71 kB: posthog-js 1.444.0 ->
+// 1.458.x is +27.5 kB gz on its own (/assets/posthog.js 101.02 -> 128.49), and
+// firebase 13.1 -> 13.4, svelte 5.57 -> 5.60, @lucide/svelte, bits-ui and
+// friends are the other ~11.3 kB (539.24 kB with posthog-js held at 1.444.0).
+// 575 KB leaves ~8.3 kB, one #1297-sized third-party shock.
+const BOOT_GZIP_CEILING_KB = 575;
 
 // Raw (un-gzipped) ceiling for the settings page's own chunk. Leaflet is 145 kB
 // and Phase 2 moved it out; the chunk measured 34.4 kB after, against 183.7 kB
