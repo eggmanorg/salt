@@ -253,4 +253,36 @@ describe('EquipmentCapturePage — a family of kit', () => {
     await waitFor(() => expect(vi.mocked(captureEquipmentItem)).toHaveBeenCalledTimes(1));
     expect(vi.mocked(captureEquipmentItem).mock.calls[0]![2]).toBe('equipment');
   });
+
+  it('shows each AI suggestion with its rationale, and confirming a picked one uses that name', async () => {
+    vi.mocked(callIdentifyEquipment).mockResolvedValueOnce({
+      kind: 'ok',
+      value: {
+        candidates: [
+          { name: 'KitchenAid Artisan', rationale: 'Tilt-head stand mixer' },
+          { name: 'Kenwood Chef', rationale: 'Bowl-lift stand mixer' },
+        ],
+      },
+    });
+    vi.mocked(callPopulateEquipmentEntry).mockResolvedValueOnce({
+      kind: 'ok',
+      value: { name: 'Kenwood Chef', accessories: [] },
+    });
+
+    render(EquipmentCapturePage);
+    await userEvent.type(screen.getByTestId('equipment-raw-name-input'), 'mixer');
+    await userEvent.click(screen.getByRole('button', { name: /identify/i }));
+
+    const offered = await waitFor(() => screen.getAllByTestId('equipment-candidate'));
+    expect(offered.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'KitchenAid Artisan Tilt-head stand mixer',
+      'Kenwood Chef Bowl-lift stand mixer',
+    ]);
+
+    await userEvent.click(offered[1]!);
+    await userEvent.click(screen.getByTestId('equipment-confirm-name-btn'));
+
+    await waitFor(() => expect(vi.mocked(callPopulateEquipmentEntry)).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(callPopulateEquipmentEntry).mock.calls[0]![0]).toBe('Kenwood Chef');
+  });
 });
