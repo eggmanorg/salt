@@ -56,3 +56,10 @@ updates:
       github-actions:
         patterns:
           - '*'
+    ignore:
+      # v3 replaced the API-key upload with an OIDC token exchange and a
+      # required `hog-version` input; dropping it in as a bump (#1735) broke
+      # every staging deploy and would have broken production too. Held on v2
+      # until the OIDC trust is set up in PostHog and the step is migrated.
+      - dependency-name: 'PostHog/upload-source-maps'
+        update-types: ['version-update:semver-major']

@@ -134,7 +134,7 @@ jobs:
       # in the staging PostHog project.
       - name: Inject & upload source maps to PostHog
         if: ${{ steps.guard.outputs.should_deploy == 'true' }}
-        uses: PostHog/upload-source-maps@v3
+        uses: PostHog/upload-source-maps@v2
         with:
           directory: apps/web-pwa/dist
           project-id: ${{ secrets.POSTHOG_PROJECT_ID }}
