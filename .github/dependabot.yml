@@ -43,6 +43,16 @@ updates:
       # individual major PRs (currently #279) until the migration in #300 lands.
       - dependency-name: '@opentelemetry/*'
         update-types: ['version-update:semver-major']
+      # @opentelemetry/api is held at exactly 1.9.0 by the root pnpm.overrides.
+      # Every OTel 1.x SDK package declares peer `@opentelemetry/api: >=1.0.0
+      # <1.10.0` (sdk-trace-base 1.30.1, the last 1.x), and Genkit's
+      # @genkit-ai/google-cloud still pins the 1.25 SDK at its latest (1.45.0).
+      # The API's global registry refuses a caller newer than the registered
+      # SDK's API, so a 1.10 consumer would silently get a no-op tracer and CF
+      # spans would vanish. A 1.10 bump cannot land while the override stands
+      # (#1742 failed every check). Lift this with the SDK 2.x migration, #300.
+      - dependency-name: '@opentelemetry/api'
+        versions: ['>=1.10.0']
 
   - package-ecosystem: 'github-actions'
     directory: '/'
