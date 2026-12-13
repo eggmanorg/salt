@@ -146,7 +146,7 @@ jobs:
       # POSTHOG_CLI_API_KEY are `production` Environment secrets so the upload
       # lands in the prod PostHog project.
       - name: Inject & upload source maps to PostHog
-        uses: PostHog/upload-source-maps@v3
+        uses: PostHog/upload-source-maps@v2
         with:
           directory: apps/web-pwa/dist
           project-id: ${{ secrets.POSTHOG_PROJECT_ID }}
