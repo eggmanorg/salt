@@ -62,7 +62,7 @@ Until the first production deploy, Salt is **greenfield** — no real data exist
 
 - UI → Cloud Functions
 - UI → Firebase SDK directly
-- UI → IndexedDB / browser storage directly (narrow exception below)
+- UI → IndexedDB / browser storage directly (two narrow exceptions below)
 - UI → PostHog SDK directly
 - Domain → Firebase SDK / IndexedDB / Node / browser APIs
 - Domain → UI
@@ -546,7 +546,7 @@ Between them, these checks:
 ## 14. Non-negotiables
 
 - No Firebase SDK in UI
-- No IndexedDB / browser storage anywhere — use Firestore's persistent cache (one narrow exception: pre-auth ephemeral state in `web-pwa`, see §3)
+- No IndexedDB / browser storage anywhere — use Firestore's persistent cache (two narrow exceptions, both in `web-pwa`: the pre-auth sign-in keys in `localStorage`, and the one-shot stale-deploy reload guard in `sessionStorage` — see §3)
 - No PostHog SDK in UI or other adapters (only in observability)
 - No business logic outside domain (including conflict resolution)
 - No cross-module imports outside the allowed graph
