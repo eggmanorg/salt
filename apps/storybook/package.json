@@ -15,13 +15,13 @@
   },
   "devDependencies": {
     "@lucide/svelte": "^1.89.0",
-    "@storybook/addon-a11y": "^10.6.5",
-    "@storybook/svelte": "^10.6.5",
-    "@storybook/svelte-vite": "^10.6.5",
+    "@storybook/addon-a11y": "^11.0.5",
+    "@storybook/svelte": "^11.0.5",
+    "@storybook/svelte-vite": "^11.0.5",
     "@sveltejs/vite-plugin-svelte": "^7",
     "@tailwindcss/vite": "^4",
     "chromatic": "^18.18.0",
-    "storybook": "^10.6.5",
+    "storybook": "^11.0.5",
     "svelte-check": "^4.7.9",
     "tailwindcss": "^4",
     "vite": "^8"
