@@ -19,22 +19,22 @@
     "theme:check": "tsx scripts/check-theme.ts"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "^1.8.1",
     "@fontsource-variable/epilogue": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.1",
-    "@lucide/svelte": "^1.89.0",
-    "bits-ui": "^2.24.0",
+    "@lucide/svelte": "^1.94.0",
+    "bits-ui": "^2.24.2",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
     "hast-util-sanitize": "^5.0.2",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
-    "svelte": "^5.60.2",
-    "svelte-dnd-action": "^0.9.81",
+    "svelte": "^5.61.1",
+    "svelte-dnd-action": "^0.9.82",
     "svelte-easy-crop": "^5.0.1",
     "svelte-exmarkdown": "^5.0.2",
     "tailwind-merge": "^3.7.3",
-    "tw-animate-css": "^1.0.0"
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7",
