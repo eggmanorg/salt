@@ -20,7 +20,7 @@
     "@storybook/svelte-vite": "^11.0.5",
     "@sveltejs/vite-plugin-svelte": "^7",
     "@tailwindcss/vite": "^4",
-    "chromatic": "^18.18.0",
+    "chromatic": "^19.0.3",
     "storybook": "^11.0.5",
     "svelte-check": "^4.7.9",
     "tailwindcss": "^4",
