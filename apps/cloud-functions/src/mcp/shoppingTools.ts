@@ -55,7 +55,6 @@ function describeItem(item: ShoppingListItem) {
 function errorMessage(error: DomainError): string {
   switch (error.kind) {
     case 'NotFound':
-      if (error.resource !== 'shopping-list') return 'There is no item with that id on the list.';
       return error.id === ''
         ? 'There are no shopping lists yet. Create one in the Salt app first.'
         : 'There is no shopping list with that id.';
@@ -96,10 +95,8 @@ export function buildShoppingServer(store: ShoppingListStore, identity: AgentIde
         outcome = 'ok';
         return textResult(JSON.stringify(result.value));
       }
-      const error: DomainError =
-        result.kind === 'err' ? result.error : { kind: 'ConflictError' as const };
-      outcome = error.kind;
-      return { ...textResult(errorMessage(error)), isError: true };
+      outcome = result.error.kind;
+      return { ...textResult(errorMessage(result.error)), isError: true };
     } catch (err) {
       reportServerError(err);
       return { ...textResult('Something went wrong in Salt.'), isError: true };

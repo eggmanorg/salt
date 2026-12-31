@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { itemDoc, type FakeDb } from '../support/fakeShoppingDb.js';
 import { AUTHED, KEYS, callTool, rpc, seededDb, send } from '../support/mcpHarness.js';
 
@@ -24,6 +26,7 @@ let mockDb: FakeDb;
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => mockDb }));
 
 const { mcp } = await import('../../src/mcp/mcpServer.js');
+const { buildShoppingServer } = await import('../../src/mcp/shoppingTools.js');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,6 +66,15 @@ describe('the front door', () => {
     const reply = await send(mcp, { method: 'GET', headers: AUTHED });
     expect(reply.status).toBe(405);
     expect(reply.headers['allow']).toBe('POST');
+  });
+
+  it('accepts a header that arrives in several parts', async () => {
+    const headers = { ...AUTHED, accept: ['application/json', 'text/event-stream'], x: undefined };
+    const reply = await send(mcp, {
+      headers: headers as unknown as Record<string, string>,
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    });
+    expect(reply.status).toBe(200);
   });
 
   it('completes the handshake without issuing a session', async () => {
@@ -144,6 +156,7 @@ describe('list_shopping_items', () => {
   it.each([
     ['names a deleted list', { defaultListId: 'gone', schemaVersion: 1 }],
     ['is not configured', undefined],
+    ['is unreadable', { defaultListId: 7 }],
   ])('falls back to the first list when the default %s', async (_name, config) => {
     if (config) mockDb.docs.set('shoppingListsConfig/singleton', config);
     else mockDb.docs.delete('shoppingListsConfig/singleton');
@@ -166,6 +179,19 @@ describe('list_shopping_items', () => {
     });
   });
 
+  it.each(['shoppingLists', 'shoppingListsConfig', 'shoppingLists/list-b/items'])(
+    'answers with a plain tool error, and reports the cause, when %s cannot be read',
+    async (path) => {
+      mockDb.failure = new Error('14 UNAVAILABLE');
+      mockDb.failurePath = path;
+      expect(await callTool(mcp, 'list_shopping_items')).toEqual({
+        isError: true,
+        text: 'Salt could not reach the shopping list. Try again in a moment.',
+      });
+      expect(mockReport).toHaveBeenCalledWith(mockDb.failure, 'StorageError');
+    },
+  );
+
   it('skips an invalid item, and logs which field was wrong but none of its text', async () => {
     mockDb.docs.set(
       'shoppingLists/list-b/items/bad',
@@ -187,6 +213,26 @@ describe('observability', () => {
     expect(mockLogger.info.mock.calls).toEqual([
       ['mcp: tool call', { agent: 'Claude Code', tool: 'list_shopping_items', outcome: 'ok' }],
     ]);
+  });
+
+  it('reports an unexpected throw and keeps its message from the agent', async () => {
+    const boom = new Error('details an agent must not see');
+    const store = {
+      listLists: () => {
+        throw boom;
+      },
+    } as unknown as Parameters<typeof buildShoppingServer>[0];
+    const server = buildShoppingServer(store, { agent: 'Claude Code', memberFirstName: 'Daniel' });
+    const client = new Client({ name: 'test', version: '1' });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+
+    const result = await client.callTool({ name: 'list_shopping_items', arguments: {} });
+    await client.close();
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('details');
+    expect(mockReport).toHaveBeenCalledWith(boom, undefined);
   });
 
   it('advertises exactly the tools it has', async () => {

@@ -5,25 +5,27 @@ import type { Firestore } from 'firebase-admin/firestore';
 // document-id order as Firestore returns them.
 export class FakeDb {
   readonly docs = new Map<string, Record<string, unknown>>();
-  /** Set to make every read and write reject, as an outage would. */
+  /** Set to make reads and writes reject, as an outage would. */
   failure: Error | null = null;
+  /** Limits `failure` to paths starting with this. */
+  failurePath = '';
 
-  private check(): void {
-    if (this.failure) throw this.failure;
+  private check(path: string): void {
+    if (this.failure && path.startsWith(this.failurePath)) throw this.failure;
   }
 
   private doc(path: string) {
     return {
       get: async () => {
-        this.check();
+        this.check(path);
         return this.snapshot(path);
       },
       set: async (data: Record<string, unknown>) => {
-        this.check();
+        this.check(path);
         this.docs.set(path, data);
       },
       delete: async () => {
-        this.check();
+        this.check(path);
         this.docs.delete(path);
       },
       collection: (name: string) => this.collection(`${path}/${name}`),
@@ -42,7 +44,7 @@ export class FakeDb {
     return {
       doc: (id: string) => this.doc(`${path}/${id}`),
       get: async () => {
-        this.check();
+        this.check(path);
         const children = [...this.docs.keys()].filter(
           (key) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes('/'),
         );
