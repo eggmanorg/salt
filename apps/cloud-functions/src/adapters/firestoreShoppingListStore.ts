@@ -22,6 +22,14 @@ export interface ShoppingListStore {
   /** `''` when no default is configured. The list it names may no longer exist. */
   loadDefaultListId(): Promise<ReadResult<string, DomainError>>;
   listItems(listId: string): Promise<ReadResult<readonly ShoppingListItem[], DomainError>>;
+  /** `null` when there is no such item, or it does not parse. */
+  loadItem(
+    listId: string,
+    itemId: string,
+  ): Promise<ReadResult<ShoppingListItem | null, DomainError>>;
+  /** A full-document set, as the browser's save is (LWW per document). */
+  saveItem(listId: string, item: ShoppingListItem): Promise<ReadResult<void, DomainError>>;
+  deleteItem(listId: string, itemId: string): Promise<ReadResult<void, DomainError>>;
 }
 
 interface Schema<T> {
@@ -81,6 +89,22 @@ export function createFirestoreShoppingListStore(db: Firestore): ShoppingListSto
       guard('listItems', async () => {
         const snap = await itemsOf(listId).get();
         return snap.docs.flatMap((doc) => parseDoc(doc, ShoppingListItemSchema, 'item') ?? []);
+      }),
+
+    loadItem: (listId, itemId) =>
+      guard('loadItem', async () => {
+        const snap = await itemsOf(listId).doc(itemId).get();
+        return snap.exists ? parseDoc(snap, ShoppingListItemSchema, 'item') : null;
+      }),
+
+    saveItem: (listId, item) =>
+      guard('saveItem', async () => {
+        await itemsOf(listId).doc(item.id).set(item);
+      }),
+
+    deleteItem: (listId, itemId) =>
+      guard('deleteItem', async () => {
+        await itemsOf(listId).doc(itemId).delete();
       }),
   };
 }

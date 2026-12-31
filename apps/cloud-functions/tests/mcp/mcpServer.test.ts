@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { itemDoc, type FakeDb } from '../support/fakeShoppingDb.js';
+import { ShoppingListItemSchema } from '@salt/domain/schemas';
+import { itemDoc, memberDoc, type FakeDb } from '../support/fakeShoppingDb.js';
 import { AUTHED, KEYS, callTool, rpc, seededDb, send } from '../support/mcpHarness.js';
 
 const mockLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -192,6 +193,13 @@ describe('list_shopping_items', () => {
     },
   );
 
+  it('skips an invalid list', async () => {
+    mockDb.docs.set('shoppingLists/list-c', { id: 'list-c' });
+    expect(await callTool(mcp, 'list_shopping_items')).toMatchObject({
+      value: { otherLists: [{ id: 'list-a' }] },
+    });
+  });
+
   it('skips an invalid item, and logs which field was wrong but none of its text', async () => {
     mockDb.docs.set(
       'shoppingLists/list-b/items/bad',
@@ -204,6 +212,182 @@ describe('list_shopping_items', () => {
       fields: ['checked'],
     });
     expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain('secret gin');
+  });
+});
+
+const ITEMS = 'shoppingLists/list-b/items';
+const NO_SUCH_ITEM = { isError: true, text: 'There is no item with that id on the list.' };
+const itemPaths = () => [...mockDb.docs.keys()].filter((path) => path.includes('/items/'));
+
+describe('add_shopping_item', () => {
+  it('writes the document the app would, pending a match, credited to the key’s owner', async () => {
+    const reply = await callTool(mcp, 'add_shopping_item', {
+      text: ' 2 lemons ',
+      notes: 'unwaxed',
+    });
+    const { item } = (reply as { value: { item: { id: string } } }).value;
+
+    const stored = mockDb.docs.get(`${ITEMS}/${item.id}`);
+    // The trigger matches exactly this shape: pending, with no canonId.
+    expect(stored).toEqual({
+      id: item.id,
+      rawText: '2 lemons',
+      notes: 'unwaxed',
+      sources: [{ kind: 'manual', addedBy: 'Daniel' }],
+      canonId: null,
+      matchState: 'pending',
+      checked: false,
+      needsCheck: false,
+      schemaVersion: 1,
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+    expect(ShoppingListItemSchema.safeParse(stored).success).toBe(true);
+    expect(JSON.stringify(stored)).not.toContain('Claude Code');
+  });
+
+  it('omits addedBy when the member has no usable name, as the app does', async () => {
+    mockDb.docs.set('members/daniel@example.com', memberDoc('daniel@example.com', ' '));
+    await callTool(mcp, 'add_shopping_item', { text: 'eggs', listId: 'list-a' });
+    const path = itemPaths().find((candidate) => candidate.startsWith('shoppingLists/list-a/'));
+    expect(mockDb.docs.get(path as string)).toMatchObject({ sources: [{ kind: 'manual' }] });
+  });
+
+  it('refuses empty text and an unknown list, writing nothing', async () => {
+    const before = itemPaths();
+    expect(await callTool(mcp, 'add_shopping_item', { text: '  ' })).toEqual({
+      isError: true,
+      text: 'An item needs some text.',
+    });
+    expect((await callTool(mcp, 'add_shopping_item', { text: 'x', listId: 'no' })).isError).toBe(
+      true,
+    );
+    expect(itemPaths()).toEqual(before);
+  });
+});
+
+describe('edit_shopping_item', () => {
+  const edit = (args: Record<string, unknown>) =>
+    callTool(mcp, 'edit_shopping_item', { itemId: 'milk', ...args });
+  const stored = () => mockDb.docs.get(`${ITEMS}/milk`);
+
+  it('sends a renamed item back to be matched, and leaves the rest of it alone', async () => {
+    const before = stored();
+    expect((await edit({ text: 'oat milk' })).isError).toBe(false);
+    expect(stored()).toEqual({
+      ...before,
+      rawText: 'oat milk',
+      canonId: null,
+      matchState: 'pending',
+      updatedAt: expect.any(String),
+    });
+  });
+
+  it('changes notes, amount and ticked-off together without disturbing the match', async () => {
+    await edit({ notes: 'green top', amount: 3, unit: ' pints ', checked: true });
+    expect(stored()).toMatchObject({
+      notes: 'green top',
+      amount: 3,
+      unit: 'pints',
+      checked: true,
+      canonId: 'canon-milk',
+      matchState: 'matched',
+    });
+    await edit({ checked: false });
+    expect(stored()).toMatchObject({ checked: false, amount: 3 });
+  });
+
+  it('keeps the unit when only the amount changes, and the amount when only the unit does', async () => {
+    await edit({ amount: 500, unit: 'ml' });
+    await edit({ amount: 750 });
+    expect(stored()).toMatchObject({ amount: 750, unit: 'ml' });
+    await edit({ unit: null });
+    expect(stored()).toMatchObject({ amount: 750 });
+    expect(stored()).not.toHaveProperty('unit');
+  });
+
+  it('clears the amount and its unit together', async () => {
+    await edit({ amount: 500, unit: 'ml' });
+    await edit({ amount: null });
+    expect(stored()).not.toHaveProperty('amount');
+    expect(stored()).not.toHaveProperty('unit');
+  });
+
+  it('writes nothing when there is nothing to change', async () => {
+    const before = stored();
+    expect((await edit({})).isError).toBe(false);
+    expect(stored()).toBe(before);
+  });
+
+  it('refuses empty text and changes nothing, even alongside a valid edit', async () => {
+    const before = stored();
+    expect(await edit({ text: ' ', checked: true })).toEqual({
+      isError: true,
+      text: 'An item needs some text.',
+    });
+    expect(stored()).toBe(before);
+  });
+
+  it('cannot find an unknown or a removed item, and does not bring it back', async () => {
+    expect(await edit({ itemId: 'nope', checked: true })).toEqual(NO_SUCH_ITEM);
+    expect(await edit({ itemId: 'nope' })).toEqual(NO_SUCH_ITEM);
+    await callTool(mcp, 'remove_shopping_item', { itemId: 'milk' });
+    expect(await edit({ text: 'milk' })).toEqual(NO_SUCH_ITEM);
+    expect(itemPaths()).toEqual([]);
+  });
+});
+
+describe('remove_shopping_item', () => {
+  it('deletes the item, once', async () => {
+    expect(await callTool(mcp, 'remove_shopping_item', { itemId: 'milk' })).toEqual({
+      isError: false,
+      value: { list: { id: 'list-b', name: 'Weekly shop' }, removedItemId: 'milk' },
+    });
+    expect(itemPaths()).toEqual([]);
+    expect(await callTool(mcp, 'remove_shopping_item', { itemId: 'milk' })).toEqual(NO_SUCH_ITEM);
+  });
+});
+
+describe('every write tool', () => {
+  const CALLS: [string, Record<string, unknown>][] = [
+    ['add_shopping_item', { text: 'eggs' }],
+    ['edit_shopping_item', { itemId: 'milk', checked: true }],
+    ['remove_shopping_item', { itemId: 'milk' }],
+  ];
+
+  it.each(CALLS)('%s: answers a storage failure with a plain error', async (tool, args) => {
+    for (const path of ['shoppingLists', ITEMS]) {
+      mockDb.failure = new Error('14 UNAVAILABLE');
+      mockDb.failurePath = path;
+      expect(await callTool(mcp, tool, args)).toEqual({
+        isError: true,
+        text: 'Salt could not reach the shopping list. Try again in a moment.',
+      });
+    }
+  });
+
+  it.each(CALLS.slice(1))('%s: a failed write is not reported as done', async (tool, args) => {
+    mockDb.readOnly = new Error('14 UNAVAILABLE');
+    expect((await callTool(mcp, tool, args)).isError).toBe(true);
+    expect(mockDb.docs.has(`${ITEMS}/milk`)).toBe(true);
+  });
+
+  it.each(['a/items/b', '..', '__x__', ''])('refuses the item id %j', async (itemId) => {
+    for (const tool of ['edit_shopping_item', 'remove_shopping_item']) {
+      const { result } = await rpc(mcp, 'tools/call', { name: tool, arguments: { itemId } });
+      expect((result as { isError?: boolean }).isError).toBe(true);
+    }
+    expect(itemPaths()).toEqual([`${ITEMS}/milk`]);
+  });
+
+  it('keeps item text out of every log line', async () => {
+    await callTool(mcp, 'add_shopping_item', { text: 'secret gin', notes: 'secret gin' });
+    await callTool(mcp, 'edit_shopping_item', { itemId: 'milk', text: 'secret gin' });
+    await callTool(mcp, 'edit_shopping_item', { itemId: 'nope', text: 'secret gin' });
+    const { info, warn, error } = mockLogger;
+    const logged = JSON.stringify([info.mock.calls, warn.mock.calls, error.mock.calls]);
+    expect(info).toHaveBeenCalledTimes(3);
+    expect(logged).not.toContain('gin');
   });
 });
 
@@ -239,6 +423,9 @@ describe('observability', () => {
     const { result } = await rpc(mcp, 'tools/list');
     expect((result as { tools: { name: string }[] }).tools.map((tool) => tool.name)).toEqual([
       'list_shopping_items',
+      'add_shopping_item',
+      'edit_shopping_item',
+      'remove_shopping_item',
     ]);
   });
 });

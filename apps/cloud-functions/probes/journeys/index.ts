@@ -4,6 +4,7 @@ import { authRules } from './auth-rules.js';
 import { canonIcon } from './canon-icon.js';
 import { chefChat } from './chef-chat.js';
 import { cookTimer } from './cook-timer.js';
+import { mcpShopping } from './mcp-shopping.js';
 import { mealplanShopday } from './mealplan-shopday.js';
 import { recipeCanonShopping } from './recipe-canon-shopping.js';
 import { recipeImport } from './recipe-import.js';
@@ -17,6 +18,7 @@ export const JOURNEYS: readonly Journey[] = [
   authRules,
   mealplanShopday,
   recipeCanonShopping,
+  mcpShopping,
   chefChat,
   canonIcon,
   cookTimer,

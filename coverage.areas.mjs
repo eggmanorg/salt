@@ -480,11 +480,15 @@ export const coverageThresholds = {
   // drives the runner directly, which covers the whole stub-reading body rather
   // than only the lines #1480 wrote, hence a move larger than the diff. Measured
   // on a full local run; the pre-existing CI figure was 88.37/81.81.
+  // Banked by #1731: the MCP endpoint (`mcp/**`, `httpEntrypoint.ts` and
+  // `adapters/firestoreShoppingListStore.ts`) arrived with every line and branch
+  // covered. Both ratios rise, branches past the staleness tolerance, which is what made
+  // the ratchet ask. Pasted from its own block after a full local run.
   'apps/cloud-functions/src/**': {
-    lines: 89.72,
-    branches: 83.33,
+    lines: 90.58,
+    branches: 84.7,
     uncoveredLines: 345,
-    uncoveredBranches: 346,
+    uncoveredBranches: 345,
   },
   // Banked by #935: `AppSettingsPage.svelte` had no test at all and now has one
   // (the role cards' job lists are generated from the registry, and that claim

@@ -10,6 +10,9 @@ export class FakeDb {
   /** Limits `failure` to paths starting with this. */
   failurePath = '';
 
+  /** Set to make writes alone reject. */
+  readOnly: Error | null = null;
+
   private check(path: string): void {
     if (this.failure && path.startsWith(this.failurePath)) throw this.failure;
   }
@@ -22,10 +25,12 @@ export class FakeDb {
       },
       set: async (data: Record<string, unknown>) => {
         this.check(path);
+        if (this.readOnly) throw this.readOnly;
         this.docs.set(path, data);
       },
       delete: async () => {
         this.check(path);
+        if (this.readOnly) throw this.readOnly;
         this.docs.delete(path);
       },
       collection: (name: string) => this.collection(`${path}/${name}`),
