@@ -24,6 +24,6 @@
     "@salt/domain": "workspace:*",
     "@salt/shared-types": "workspace:*",
     "posthog-js": "^1.458.0",
-    "posthog-node": "^5.57.2"
+    "posthog-node": "^6.9.0"
   }
 }
