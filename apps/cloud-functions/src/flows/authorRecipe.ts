@@ -2,6 +2,7 @@ import { z } from 'genkit';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import {
+  AUTHOR_RECIPE_AI_TIMEOUT_MS,
   AuthorRecipeInputSchema,
   AuthorRecipeOutputSchema,
   LibrarianOutputSchema,
@@ -10,7 +11,7 @@ import {
 import type { RecipeDoc } from '@salt/domain/schemas';
 import { isAuthorable, stampAttribution } from '@salt/domain';
 import { setActiveSpanName } from '@salt/observability/server';
-import { AI_TEXT_FLOW_TIMEOUT, withAiTimeout } from '../adapters/withAiTimeout.js';
+import { withAiTimeout } from '../adapters/withAiTimeout.js';
 import { ai } from '../genkit.js';
 import { assembleRecipeDraft } from './assembleRecipeDraft.js';
 import { authoredAnswer, persistAuthoredRecipe } from './persistAuthoredRecipe.js';
@@ -120,7 +121,9 @@ export const authorRecipeFlow = ai.defineFlow(
           output: { schema: LibrarianOutputSchema },
           config: { temperature: 0 },
         }),
-      AI_TEXT_FLOW_TIMEOUT,
+      // Its own budget, not the house one; sized beside the constant. No retry: a
+      // second attempt would not fit in the function's quota.
+      { timeoutMs: AUTHOR_RECIPE_AI_TIMEOUT_MS, retries: 0 },
     );
 
     const parsed = LibrarianOutputSchema.safeParse(result.output);

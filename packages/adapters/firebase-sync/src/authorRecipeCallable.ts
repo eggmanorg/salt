@@ -1,4 +1,5 @@
 import type { DomainError, ReadResult } from '@salt/shared-types';
+import { AUTHOR_RECIPE_CLIENT_TIMEOUT_MS } from '@salt/domain/schemas';
 import type { AuthorRecipeInput, AuthoredRecipeEnvelope, RecipeDoc } from '@salt/domain/schemas';
 import { readAuthoredAnswer, type AuthoredRecipe } from './authoredRecipeAnswer.js';
 import { callFunction } from './callFunction.js';
@@ -21,10 +22,9 @@ export async function callAuthorRecipe(
     name: 'authorRecipe',
     input: { ...input, reportPersistence: true },
     traceparent,
-    // The function declares 120 s (`cloud-functions/src/index.ts:300`) against
-    // the callable client's 70 s default, so a slow authoring run used to fail
-    // in the browser while the flow was still writing (#928, B2-010).
-    timeoutMs: 120_000,
+    // Past the callable client's 70 s default, or a slow authoring run fails in
+    // the browser while the flow is still writing (#928, B2-010).
+    timeoutMs: AUTHOR_RECIPE_CLIENT_TIMEOUT_MS,
     project: readAuthoredAnswer,
   });
 }
