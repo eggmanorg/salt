@@ -4,8 +4,12 @@ import type { CanonItem } from '@salt/domain';
 // ─── Mock firebase-functions/firestore ────────────────────────────────────────
 // onDocumentWritten returns the handler directly so we can call it in tests.
 
+let triggerOptions: unknown;
 vi.mock('firebase-functions/firestore', () => ({
-  onDocumentWritten: (_path: unknown, handler: unknown) => handler,
+  onDocumentWritten: (options: unknown, handler: unknown) => {
+    triggerOptions = options;
+    return handler;
+  },
 }));
 
 // ─── Mock firebase-functions logger ──────────────────────────────────────────
@@ -103,6 +107,10 @@ vi.mock('../../src/adapters/serverEntryParse.js', () => ({
 
 // Import after all mocks.
 const { onShoppingListItemWrite } = await import('../../src/triggers/onShoppingListItemWrite.js');
+
+it('caps how many matches share an instance, and has the memory for them', () => {
+  expect(triggerOptions).toMatchObject({ memory: '1GiB', concurrency: 4 });
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

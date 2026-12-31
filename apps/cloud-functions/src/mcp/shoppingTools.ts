@@ -23,6 +23,10 @@ import type { AgentIdentity } from './agentKeys.js';
 //
 // The input shapes stay here rather than in `@salt/domain/schemas`: they are wire
 // contracts only this function consumes, and no adapter names them (#932).
+//
+// They are strict objects because a missing `listId` means the household's default
+// list. A plain object drops keys it does not know, so an agent that wrote `list` for
+// `listId` would have its change made to the wrong list and be told it worked.
 
 const listIdInput = z
   .string()
@@ -36,7 +40,7 @@ const itemIdInput = z
   .regex(/^(?!\.{1,2}$)(?!__.*__$)[^/]+$/, 'That is not an item id.')
   .describe('The item id, from list_shopping_items.');
 
-const editInput = {
+const editInput = z.strictObject({
   itemId: itemIdInput,
   listId: listIdInput,
   text: z
@@ -56,8 +60,8 @@ const editInput = {
     .optional()
     .describe('New unit, such as g or ml. null for a plain number of things.'),
   checked: z.boolean().optional().describe('true ticks the item off, false puts it back.'),
-};
-type ItemEdits = Omit<z.infer<z.ZodObject<typeof editInput>>, 'itemId' | 'listId'>;
+});
+type ItemEdits = Omit<z.infer<typeof editInput>, 'itemId' | 'listId'>;
 
 type Step = (items: readonly ShoppingListItem[]) => ReadResult<ShoppingListItem[], DomainError>;
 
@@ -193,7 +197,7 @@ export function buildShoppingServer(store: ShoppingListStore, identity: AgentIde
         'whether it is ticked off (checked). matchState says whether Salt has matched the item to ' +
         'a known product yet; needsCheck means someone should check whether it is needed. Also ' +
         'returns the ids and names of the other lists.',
-      inputSchema: { listId: listIdInput },
+      inputSchema: z.strictObject({ listId: listIdInput }),
       annotations: { readOnlyHint: true },
     },
     ({ listId }) =>
@@ -224,11 +228,11 @@ export function buildShoppingServer(store: ShoppingListStore, identity: AgentIde
         'Add one item to the family shopping list; call it once per item. The whole family sees ' +
         'it straight away. Write it as a person would, amount included ("2 lemons", "500g ' +
         'mince"): Salt splits out the amount and matches the product a few seconds later.',
-      inputSchema: {
+      inputSchema: z.strictObject({
         text: z.string().describe('The item, for example "2 lemons".'),
         notes: z.string().optional().describe('Anything the shopper should know.'),
         listId: listIdInput,
-      },
+      }),
       annotations: { destructiveHint: false },
     },
     ({ text, notes, listId }) =>
@@ -294,7 +298,7 @@ export function buildShoppingServer(store: ShoppingListStore, identity: AgentIde
       description:
         'Take an item off the family shopping list, for everyone. There is no undo. To mark ' +
         'something as bought, use edit_shopping_item with checked instead.',
-      inputSchema: { itemId: itemIdInput, listId: listIdInput },
+      inputSchema: z.strictObject({ itemId: itemIdInput, listId: listIdInput }),
       annotations: { destructiveHint: true, idempotentHint: false },
     },
     ({ itemId, listId }) =>
