@@ -34,6 +34,7 @@ class FakeHttpsError extends Error {
 }
 vi.mock('firebase-functions/https', () => ({
   onCall: (_opts: unknown, handler: unknown) => handler,
+  onRequest: (_opts: unknown, handler: unknown) => handler,
   onCallGenkit: (_opts: unknown, _flow: unknown) => () => undefined,
   isSignedIn: () => ({}),
   HttpsError: FakeHttpsError,

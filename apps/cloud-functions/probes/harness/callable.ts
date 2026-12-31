@@ -8,10 +8,9 @@ import type { ProbeIdentity } from './auth.js';
 import type { ProbeEnv } from './env.js';
 
 /**
- * Structural stand-in for a zod schema. `zod` is not a direct dependency of
- * this package (the functions get `z` re-exported from genkit), and every
- * `@salt/domain/schemas` export satisfies this shape — so the harness validates
- * against the real schemas without pulling in a dependency of its own.
+ * Structural stand-in for a zod schema. Every `@salt/domain/schemas` export
+ * satisfies this shape, so the harness validates against the real schemas without
+ * importing zod itself.
  */
 export interface WireSchema<T> {
   safeParse(

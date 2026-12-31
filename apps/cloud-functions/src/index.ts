@@ -1103,3 +1103,6 @@ export { remindKitchenTasks } from './maintenance/remindKitchenTasks.js';
 export { snapshotVolumetrics } from './maintenance/snapshotVolumetrics.js';
 export { requestEmailOtp } from './callables/requestEmailOtp.js';
 export { verifyEmailOtp } from './callables/verifyEmailOtp.js';
+// The MCP endpoint for AI agents (#1731). The one exported function that is neither a
+// callable nor a trigger: it checks its own agent key instead of App Check.
+export { mcp } from './mcp/mcpServer.js';
