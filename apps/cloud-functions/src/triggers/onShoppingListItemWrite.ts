@@ -37,13 +37,17 @@ export const onShoppingListItemWrite = onDocumentWritten(
     // write-back runs, stranding the item at 'pending' forever: triggers don't
     // auto-retry and the item gets no further write to re-fire on. 180s leaves
     // headroom over the bounded AI budget so a terminal state is always written.
-    // memory: the same list() over the whole canon collection + embeddings would
-    // OOM-kill a 256MiB instance — another mid-flight death that strands the item
-    // at 'pending'. Pinned inline at the 512MiB floor rather than inherited from
-    // index.ts's setGlobalOptions: this trigger module is evaluated before that
-    // call runs, so the global never reaches it (same reason region is inline).
+    // memory: each invocation loads the whole canon collection with its embeddings.
+    // At 512MiB one warm instance already sat near 430MiB, and three items added
+    // within seconds were packed onto it and OOM-killed it on staging (2026-12-31),
+    // stranding two of them at 'pending': another mid-flight death the catch below
+    // cannot see. So the memory is raised AND the packing is capped; without the cap
+    // a big enough burst fills any size, and Cloud Run adds instances instead.
+    // Pinned inline because this module is evaluated before index.ts's
+    // setGlobalOptions runs (same reason region is inline).
     timeoutSeconds: 180,
-    memory: '512MiB',
+    memory: '1GiB',
+    concurrency: 4,
   },
   withFirestoreTrigger<{ listId: string; itemId: string }>(async (event) => {
     const after = event.data?.after;

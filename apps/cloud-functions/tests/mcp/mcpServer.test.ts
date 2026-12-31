@@ -391,6 +391,24 @@ describe('every write tool', () => {
   });
 });
 
+// The staging run found this: `list` for `listId` was dropped, and the call went to the
+// household's default list instead.
+describe('an argument no tool has', () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['list_shopping_items', {}],
+    ['add_shopping_item', { text: 'eggs' }],
+    ['edit_shopping_item', { itemId: 'milk', checked: true }],
+    ['remove_shopping_item', { itemId: 'milk' }],
+  ])('%s: is refused by name, and nothing changes', async (name, args) => {
+    const before = structuredClone(mockDb.docs);
+    const { result } = await rpc(mcp, 'tools/call', { name, arguments: { ...args, list: 'x' } });
+    const { isError, content } = result as { isError?: boolean; content: { text: string }[] };
+    expect(isError).toBe(true);
+    expect(content[0]?.text).toContain("'list'");
+    expect(mockDb.docs).toEqual(before);
+  });
+});
+
 describe('observability', () => {
   it('logs which agent called which tool, with no key, email or item text', async () => {
     await callTool(mcp, 'list_shopping_items');
