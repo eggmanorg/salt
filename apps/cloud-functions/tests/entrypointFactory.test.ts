@@ -35,6 +35,7 @@ const SRC = fileURLToPath(new URL('../src', import.meta.url));
 // reach it through the wrapper.
 const CALLABLE_FACTORY_FILE = 'tracedCallable.ts';
 const TRIGGER_FACTORY_FILE = join('triggers', 'triggerEntrypoint.ts');
+const HTTP_FACTORY_FILE = 'httpEntrypoint.ts';
 
 function tsFilesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -92,6 +93,28 @@ describe('callables go through the entrypoint factory', () => {
     const files = readdirSync(join(SRC, 'callables')).filter((f) => f.endsWith('.ts')).length;
 
     expect(registrations).toBeGreaterThanOrEqual(files - 1);
+  });
+});
+
+describe('HTTP functions go through the entrypoint factory', () => {
+  const callersOf = (name: string) =>
+    sources()
+      .filter(({ code }) => new RegExp(`\\b${name}\\s*\\(`).test(code))
+      .map(({ file }) => file);
+
+  it('calls the raw onRequest in exactly one file', () => {
+    // `makeHttpFunction` owns the only `onRequest` (#1731). A bare one skips the
+    // report-on-throw catch and the flush, exactly as a bare `onCall` would. Equality
+    // rather than an exclusion, so a scan that matched nothing would fail too.
+    expect(callersOf('onRequest')).toEqual([HTTP_FACTORY_FILE]);
+  });
+
+  it('exposes exactly one HTTP function, the MCP endpoint', () => {
+    // `onRequest` has no App Check and no auth of its own, so every one of these is a
+    // front door that has to bring its own lock. A second is a decision, not a diff.
+    expect(callersOf('makeHttpFunction').filter((file) => file !== HTTP_FACTORY_FILE)).toEqual([
+      join('mcp', 'mcpServer.ts'),
+    ]);
   });
 });
 
