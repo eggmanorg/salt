@@ -1145,7 +1145,7 @@ through the `canonicaliseRecipeIngredients` callable (issue #187):
   in-place edit composed from a copy older than the function's write still
   overwrites it — document-level LWW, the same contract that governs the fields
   `onRecipeWritten` writes back (`image`/`imageBrief`, `kit`/`kitInferredAt`,
-  `metadata.phases`/`metadata.timingSummary`). The transaction narrows the window from the whole 120 s call
+  `metadata.phases`/`metadata.timingSummary`). The transaction narrows the window from the whole call (up to 300 s)
   to the transaction itself; it does not close it.
 - Unmatched/ambiguous results flow into the **existing review queue** via
   `needs_approval` — same semantics as all other entry points.
