@@ -10,6 +10,25 @@ import {
   ExtractedStepSchema,
 } from './extractRecipeFromUrl.js';
 
+// ─── The three timeouts ───────────────────────────────────────────────────────
+//
+// Shared by the flow, the function export and the browser wrapper, following
+// `proposeSchedule.ts`, and ordered for the reasons given there:
+//
+//   AI budget (180 s) < client (290 s) < function (300 s)
+//
+// NOT the house 55 s. The librarian writes a whole structured recipe, so its
+// latency grows with the recipe and with how long the model thinks. Successful
+// production calls took 25–39 s; on 2026-12-31 two finished at 71 s and 87 s,
+// and both completed answers were thrown away at 55 s.
+//
+// The gap between the AI budget and the client is not slack: once the librarian
+// answers, the flow still parses the ingredients (a further AI call with its own
+// 55 s budget), matches them to canon and writes the recipe.
+export const AUTHOR_RECIPE_TIMEOUT_SECONDS = 300;
+export const AUTHOR_RECIPE_CLIENT_TIMEOUT_MS = 290_000;
+export const AUTHOR_RECIPE_AI_TIMEOUT_MS = 180_000;
+
 // Input to the librarian (authorRecipe) flow: the full conversation that the
 // user wants to turn into a recipe (issue #206, Phase 4).
 export const AuthorRecipeInputSchema = z.object({

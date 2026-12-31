@@ -94,6 +94,7 @@ vi.mock('firebase/app', () => ({ getApp: vi.fn(() => ({})) }));
 
 import { ErrorCode } from '@salt/shared-types';
 import {
+  AUTHOR_RECIPE_CLIENT_TIMEOUT_MS,
   PHOTO_IMPORT_TIMEOUT_SECONDS,
   PROPOSE_SCHEDULE_CLIENT_TIMEOUT_MS,
   URL_IMPORT_TIMEOUT_SECONDS,
@@ -210,7 +211,7 @@ const rows: readonly Row[] = [
   {
     name: 'callAuthorRecipe',
     callable: 'authorRecipe',
-    timeout: 120_000,
+    timeout: AUTHOR_RECIPE_CLIENT_TIMEOUT_MS,
     data: AUTHORED,
     call: () => barrel.callAuthorRecipe(cast(AUTHOR_INPUT)),
     payload: { ...AUTHOR_INPUT, ...ASK },

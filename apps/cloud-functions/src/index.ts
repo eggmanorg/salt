@@ -12,6 +12,7 @@ import {
   IdentifyEquipmentWireInputSchema,
   PopulateEquipmentEntryWireInputSchema,
   RefreshWeatherForecastWireInputSchema,
+  AUTHOR_RECIPE_TIMEOUT_SECONDS,
   PHOTO_IMPORT_TIMEOUT_SECONDS,
   URL_IMPORT_TIMEOUT_SECONDS,
   PROPOSE_SCHEDULE_TIMEOUT_SECONDS,
@@ -361,7 +362,10 @@ export const parseRecipeIngredients = onCallGenkit(
 export const authorRecipe = makeTracedCallable({
   wireSchema: AuthorRecipeWireInputSchema,
   flow: authorRecipeFlow,
-  options: { secrets: [geminiApiKey, posthogApiKey], timeoutSeconds: 120 },
+  options: {
+    secrets: [geminiApiKey, posthogApiKey],
+    timeoutSeconds: AUTHOR_RECIPE_TIMEOUT_SECONDS,
+  },
 });
 
 // Scene brief on demand (issue #522, Phase 3): read the recipe → return the

@@ -20,9 +20,14 @@ vi.mock('@genkit-ai/google-genai', () => ({
 // Bypass the real timer, but keep everything else the module exports (the
 // shared budget constant, the stream guard) — a factory that lists only
 // `withAiTimeout` goes stale the moment the module grows.
+// The options are captured so the budget the flow passes can be asserted.
+const aiTimeoutOptions = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock('../../src/adapters/withAiTimeout.js', async (importActual) => ({
   ...(await importActual<object>()),
-  withAiTimeout: (_label: string, op: () => unknown) => op(),
+  withAiTimeout: (_label: string, op: () => unknown, options: unknown) => {
+    aiTimeoutOptions.value = options;
+    return op();
+  },
 }));
 
 // The librarian flow calls the parse and canon sibling flows — mock them so no AI
@@ -64,7 +69,13 @@ vi.stubGlobal('crypto', { randomUUID: mockUUID });
 const { authorRecipeFlow } = await import('../../src/flows/authorRecipe.js');
 const { STEP_RULES, FIRST_USE_ORDINAL_RULE } = await import('../../src/flows/stepRules.js');
 const { recipeFieldRules } = await import('../../src/flows/recipeFieldRules.js');
-const { RecipeKindSchema } = await import('@salt/domain/schemas');
+const {
+  AUTHOR_RECIPE_AI_TIMEOUT_MS,
+  AUTHOR_RECIPE_CLIENT_TIMEOUT_MS,
+  AUTHOR_RECIPE_TIMEOUT_SECONDS,
+  RecipeKindSchema,
+} = await import('@salt/domain/schemas');
+const { AI_TEXT_FLOW_TIMEOUT } = await import('../../src/adapters/withAiTimeout.js');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -1149,5 +1160,39 @@ describe('authorRecipe — step provenance citation', () => {
 
     expect(doc.steps).toHaveLength(2);
     expect(doc.steps[0].text).toBe('Boil the pasta.');
+  });
+});
+
+// ─── the deadlines (issue #1767) ─────────────────────────────────────────────
+
+describe('authorRecipe — the deadlines', () => {
+  it('gives the librarian its own budget and no retry', async () => {
+    mockGenerate.mockResolvedValue({ output: librarianOutput() });
+    mockParseFlow.mockResolvedValue([]);
+
+    await (authorRecipeFlow as Function)({
+      messages: [
+        { id: 'm1', role: 'user', text: 'garlic pasta', createdAt: '2026-06-27T00:00:00.000Z' },
+      ],
+      existingTags: [],
+    });
+
+    expect(aiTimeoutOptions.value).toEqual({
+      timeoutMs: AUTHOR_RECIPE_AI_TIMEOUT_MS,
+      retries: 0,
+    });
+  });
+
+  it('outlasts the slowest call production has finished', () => {
+    // 86.6 s on 2026-12-31: completed, billed, and discarded at 55 s.
+    expect(AUTHOR_RECIPE_AI_TIMEOUT_MS).toBeGreaterThan(87_000);
+  });
+
+  it('nests the three: AI budget, then the ingredient parse, then client < function', () => {
+    // `parseRecipeIngredients` runs after the librarian on the house budget.
+    expect(AUTHOR_RECIPE_AI_TIMEOUT_MS + AI_TEXT_FLOW_TIMEOUT.timeoutMs).toBeLessThan(
+      AUTHOR_RECIPE_CLIENT_TIMEOUT_MS,
+    );
+    expect(AUTHOR_RECIPE_CLIENT_TIMEOUT_MS).toBeLessThan(AUTHOR_RECIPE_TIMEOUT_SECONDS * 1000);
   });
 });
